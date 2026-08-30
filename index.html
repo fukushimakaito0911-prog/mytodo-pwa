@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#222222">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="My ToDo">
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <title>My ToDo</title>
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#f6f7fb;color:#222;min-height:100dvh}
+    button,input,select,textarea{font:inherit}
+    .app{max-width:1200px;margin:0 auto;padding:20px 16px 100px}
+    .header{position:sticky;top:0;z-index:20;background:rgba(246,247,251,.94);backdrop-filter:blur(10px);display:flex;justify-content:space-between;align-items:center;padding:calc(10px + env(safe-area-inset-top)) 0 14px}
+    .header h1{margin:0;font-size:28px}
+    .primary,.secondary,.danger,.tab,.cat{border:0;border-radius:12px;cursor:pointer}
+    .primary{background:#222;color:#fff;padding:11px 16px;font-weight:700}
+    .secondary{background:#eceef3;color:#222;padding:9px 13px}
+    .danger{background:#d9485f;color:#fff;padding:10px 14px}
+    .controls,.table-wrap{background:#fff;border-radius:18px;box-shadow:0 6px 24px rgba(0,0,0,.05)}
+    .controls{padding:16px;margin:10px 0 16px}
+    .view-tabs,.category-tabs{display:flex;gap:8px;flex-wrap:wrap}
+    .view-tabs{margin-bottom:14px}
+    .tab,.cat{padding:9px 13px;background:#f0f2f6}
+    .tab.active,.cat.active{background:#222;color:#fff}
+    .filter-row{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}
+    .status-filter{display:flex;align-items:center;gap:8px}
+    input,select,textarea{width:100%;border:1px solid #d9dce3;border-radius:10px;padding:9px 10px;background:#fff}
+    textarea{min-height:100px;resize:vertical}
+    .table-wrap{overflow-x:auto}
+    table{width:100%;border-collapse:collapse;min-width:960px}
+    th,td{padding:12px 10px;border-bottom:1px solid #e8eaf0;text-align:left;vertical-align:middle}
+    th{background:#f2f4f8;font-size:14px;white-space:nowrap}
+    .task-title{border:0;background:none;padding:0;font-weight:700;cursor:pointer}
+    .inline{min-width:108px;padding:7px 8px}
+    .checkbox-cell{text-align:center;width:52px}
+    .task-checkbox{width:20px;height:20px}
+    .delete{border:0;background:transparent;cursor:pointer;font-size:18px}
+    .overdue{background:#fff1f1}
+    .overdue .deadline-cell{color:#d62828;font-weight:800}
+    .empty{padding:40px 20px;text-align:center;color:#777}
+    .modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.38);display:none;align-items:center;justify-content:center;padding:18px;z-index:1000}
+    .modal-bg.show{display:flex}
+    .modal{width:min(620px,100%);max-height:90dvh;overflow:auto;background:#fff;border-radius:20px;padding:22px;box-shadow:0 20px 60px rgba(0,0,0,.24)}
+    .modal h2{margin:0 0 18px}
+    .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+    .field{display:flex;flex-direction:column;gap:7px}
+    .field.full{grid-column:1/-1}
+    .field label{font-size:14px;font-weight:700}
+    .required{color:#d62828}
+    .actions{display:flex;justify-content:flex-end;gap:10px;margin-top:20px}
+    .fab{display:none}
+    @media(max-width:760px){
+      .app{padding:0 10px 100px}
+      .header h1{font-size:24px}
+      .header .primary{display:none}
+      .status-filter{width:100%;justify-content:space-between}
+      .status-filter select{width:auto;min-width:150px}
+      .grid{grid-template-columns:1fr}
+      .field.full{grid-column:auto}
+      .fab{display:flex;position:fixed;right:18px;bottom:calc(18px + env(safe-area-inset-bottom));width:58px;height:58px;border:0;border-radius:50%;background:#222;color:#fff;font-size:28px;align-items:center;justify-content:center;box-shadow:0 10px 24px rgba(0,0,0,.25);z-index:30}
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <div class="header">
+      <h1>My ToDo</h1>
+      <button id="addBtn" class="primary">＋ タスク追加</button>
+    </div>
+
+    <section class="controls">
+      <div class="view-tabs">
+        <button class="tab active" data-view="active">未完了</button>
+        <button class="tab" data-view="completed">完了済み</button>
+      </div>
+      <div class="filter-row">
+        <div class="category-tabs">
+          <button class="cat active" data-category="すべて">すべて</button>
+          <button class="cat" data-category="仕事">仕事</button>
+          <button class="cat" data-category="勉強">勉強</button>
+          <button class="cat" data-category="プライベート">プライベート</button>
+        </div>
+        <div class="status-filter">
+          <label for="statusFilter">ステータス：</label>
+          <select id="statusFilter">
+            <option>すべて</option><option>未着手</option><option>対応中</option><option>相手待ち</option><option>完了</option>
+          </select>
+        </div>
+      </div>
+    </section>
+
+    <section class="table-wrap">
+      <table>
+        <thead><tr><th>✓</th><th>締切日</th><th>タスク名</th><th>カテゴリ</th><th>優先度</th><th>ステータス</th><th>メモ</th><th>削除</th></tr></thead>
+        <tbody id="tbody"></tbody>
+      </table>
+      <div id="empty" class="empty" style="display:none">表示するタスクがありません。</div>
+    </section>
+  </main>
+
+  <button id="fabBtn" class="fab" aria-label="タスク追加">＋</button>
+
+  <div id="taskModal" class="modal-bg">
+    <div class="modal">
+      <h2 id="modalTitle">タスクを追加</h2>
+      <form id="taskForm">
+        <div class="grid">
+          <div class="field full"><label>タスク名 <span class="required">*</span></label><input id="title" required></div>
+          <div class="field"><label>カテゴリ</label><select id="category"><option value="">未設定</option><option>仕事</option><option>勉強</option><option>プライベート</option></select></div>
+          <div class="field"><label>優先度</label><select id="priority"><option>高</option><option selected>中</option><option>低</option></select></div>
+          <div class="field"><label>締切日</label><input id="date" type="date"></div>
+          <div class="field"><label>締切時間</label><input id="time" type="time"></div>
+          <div class="field"><label>ステータス</label><select id="status"><option selected>未着手</option><option>対応中</option><option>相手待ち</option><option>完了</option></select></div>
+          <div class="field full"><label>メモ</label><textarea id="memo"></textarea></div>
+        </div>
+        <div class="actions"><button type="button" id="cancelBtn" class="secondary">キャンセル</button><button class="primary">保存</button></div>
+      </form>
+    </div>
+  </div>
+
+  <div id="memoModal" class="modal-bg"><div class="modal"><h2>メモ</h2><p id="memoText"></p><div class="actions"><button id="memoClose" class="primary">閉じる</button></div></div></div>
+  <div id="deleteModal" class="modal-bg"><div class="modal"><h2>タスクを削除</h2><p>このタスクを削除しますか？</p><div class="actions"><button id="deleteCancel" class="secondary">キャンセル</button><button id="deleteConfirm" class="danger">削除</button></div></div></div>
+
+  <script>
+    const KEY="myTodoTasksVer1";
+    let tasks=JSON.parse(localStorage.getItem(KEY)||"[]");
+    let view="active", categoryFilter="すべて", statusFilterValue="すべて", editingId=null, deletingId=null;
+    const $=id=>document.getElementById(id);
+    const save=()=>localStorage.setItem(KEY,JSON.stringify(tasks));
+    const completed=t=>t.checked===true && t.status==="完了";
+    const overdue=t=>{
+      if(!t.deadlineDate||completed(t)) return false;
+      return new Date(t.deadlineDate+"T"+(t.deadlineTime||"23:59"))<new Date();
+    };
+    function filtered(){
+      return tasks.filter(t=>{
+        if(view==="active"&&completed(t)) return false;
+        if(view==="completed"&&!completed(t)) return false;
+        if(categoryFilter!=="すべて"&&t.category!==categoryFilter) return false;
+        if(statusFilterValue!=="すべて"&&t.status!==statusFilterValue) return false;
+        return true;
+      }).sort((a,b)=>{
+        if(!a.deadlineDate&&!b.deadlineDate) return a.id-b.id;
+        if(!a.deadlineDate) return 1;
+        if(!b.deadlineDate) return -1;
+        return new Date(a.deadlineDate+"T"+(a.deadlineTime||"23:59"))-new Date(b.deadlineDate+"T"+(b.deadlineTime||"23:59"));
+      });
+    }
+    function esc(s){const d=document.createElement("div");d.textContent=s;return d.innerHTML}
+    function render(){
+      const list=filtered(), tbody=$("tbody"); tbody.innerHTML="";
+      $("empty").style.display=list.length?"none":"block";
+      list.forEach(t=>{
+        const tr=document.createElement("tr"); if(overdue(t)) tr.classList.add("overdue");
+        tr.innerHTML=`
+          <td class="checkbox-cell"><input class="task-checkbox" data-id="${t.id}" type="checkbox" ${t.checked?"checked":""}></td>
+          <td class="deadline-cell"><input class="inline" data-field="deadlineDate" data-id="${t.id}" type="date" value="${t.deadlineDate||""}"> <input class="inline" data-field="deadlineTime" data-id="${t.id}" type="time" value="${t.deadlineTime||""}"></td>
+          <td><button class="task-title" data-edit="${t.id}">${esc(t.title)}</button></td>
+          <td><select class="inline" data-field="category" data-id="${t.id}"><option value="" ${t.category===""?"selected":""}>未設定</option><option ${t.category==="仕事"?"selected":""}>仕事</option><option ${t.category==="勉強"?"selected":""}>勉強</option><option ${t.category==="プライベート"?"selected":""}>プライベート</option></select></td>
+          <td><select class="inline" data-field="priority" data-id="${t.id}"><option ${t.priority==="高"?"selected":""}>高</option><option ${t.priority==="中"?"selected":""}>中</option><option ${t.priority==="低"?"selected":""}>低</option></select></td>
+          <td><select class="inline" data-field="status" data-id="${t.id}"><option ${t.status==="未着手"?"selected":""}>未着手</option><option ${t.status==="対応中"?"selected":""}>対応中</option><option ${t.status==="相手待ち"?"selected":""}>相手待ち</option><option ${t.status==="完了"?"selected":""}>完了</option></select></td>
+          <td><button class="secondary" data-memo="${t.id}">詳細</button></td>
+          <td><button class="delete" data-delete="${t.id}">🗑</button></td>`;
+        tbody.appendChild(tr);
+      });
+      document.querySelectorAll(".task-checkbox").forEach(el=>el.onchange=()=>{let t=tasks.find(x=>x.id===+el.dataset.id);t.checked=el.checked;save();render()});
+      document.querySelectorAll("[data-field]").forEach(el=>el.onchange=()=>{let t=tasks.find(x=>x.id===+el.dataset.id);t[el.dataset.field]=el.value;save();render()});
+      document.querySelectorAll("[data-edit]").forEach(el=>el.onclick=()=>openEdit(+el.dataset.edit));
+      document.querySelectorAll("[data-memo]").forEach(el=>el.onclick=()=>{let t=tasks.find(x=>x.id===+el.dataset.memo);$("memoText").textContent=t.memo||"メモはありません。";$("memoModal").classList.add("show")});
+      document.querySelectorAll("[data-delete]").forEach(el=>el.onclick=()=>{deletingId=+el.dataset.delete;$("deleteModal").classList.add("show")});
+    }
+    function openAdd(){
+      editingId=null;$("modalTitle").textContent="タスクを追加";$("taskForm").reset();$("priority").value="中";$("status").value="未着手";$("taskModal").classList.add("show");
+    }
+    function openEdit(id){
+      const t=tasks.find(x=>x.id===id); editingId=id;$("modalTitle").textContent="タスク詳細・編集";
+      $("title").value=t.title;$("category").value=t.category;$("date").value=t.deadlineDate;$("time").value=t.deadlineTime;$("priority").value=t.priority;$("status").value=t.status;$("memo").value=t.memo;$("taskModal").classList.add("show");
+    }
+    $("addBtn").onclick=openAdd;$("fabBtn").onclick=openAdd;$("cancelBtn").onclick=()=>$("taskModal").classList.remove("show");
+    $("taskForm").onsubmit=e=>{e.preventDefault();const title=$("title").value.trim();if(!title)return;
+      if(editingId===null) tasks.push({id:Date.now(),title,category:$("category").value,deadlineDate:$("date").value,deadlineTime:$("time").value,priority:$("priority").value,status:$("status").value,memo:$("memo").value.trim(),checked:false});
+      else {let t=tasks.find(x=>x.id===editingId);Object.assign(t,{title,category:$("category").value,deadlineDate:$("date").value,deadlineTime:$("time").value,priority:$("priority").value,status:$("status").value,memo:$("memo").value.trim()})}
+      save();$("taskModal").classList.remove("show");render();
+    };
+    document.querySelectorAll(".tab").forEach(el=>el.onclick=()=>{view=el.dataset.view;document.querySelectorAll(".tab").forEach(x=>x.classList.remove("active"));el.classList.add("active");statusFilterValue="すべて";$("statusFilter").value="すべて";render()});
+    document.querySelectorAll(".cat").forEach(el=>el.onclick=()=>{categoryFilter=el.dataset.category;document.querySelectorAll(".cat").forEach(x=>x.classList.remove("active"));el.classList.add("active");render()});
+    $("statusFilter").onchange=e=>{statusFilterValue=e.target.value;render()};
+    $("memoClose").onclick=()=>$("memoModal").classList.remove("show");
+    $("deleteCancel").onclick=()=>$("deleteModal").classList.remove("show");
+    $("deleteConfirm").onclick=()=>{tasks=tasks.filter(t=>t.id!==deletingId);save();$("deleteModal").classList.remove("show");render()};
+    if("serviceWorker" in navigator) window.addEventListener("load",()=>navigator.serviceWorker.register("./service-worker.js"));
+    render();
+  </script>
+</body>
+</html>
